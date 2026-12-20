@@ -31,6 +31,26 @@ describe("api.fetchMovies", () => {
     expect(capturedUrl).toBe(`${BASE}/api/movies?searchTerm=batman&page=2`);
   });
 
+  it("encodes special characters in the search term", async () => {
+    let capturedUrl = "";
+    let capturedSearchTerm: string | null = null;
+    server.use(
+      http.get(`${BASE}/api/movies`, ({ request }) => {
+        capturedUrl = request.url;
+        capturedSearchTerm = new URL(request.url).searchParams.get(
+          "searchTerm",
+        );
+        return HttpResponse.json(mockMoviesPage1);
+      }),
+    );
+
+    await api.fetchMovies("Fast & Furious #7 + 100% Amélie", 1);
+    expect(capturedUrl).toBe(
+      `${BASE}/api/movies?searchTerm=Fast%20%26%20Furious%20%237%20%2B%20100%25%20Am%C3%A9lie&page=1`,
+    );
+    expect(capturedSearchTerm).toBe("Fast & Furious #7 + 100% Amélie");
+  });
+
   it("returns the parsed movies response", async () => {
     const result = await api.fetchMovies("", 1);
     expect(result).toEqual(mockMoviesPage1);
@@ -153,6 +173,21 @@ describe("api.fetchUpcomingMovies", () => {
     await api.fetchUpcomingMovies(1, "marvel");
     expect(capturedUrl).toBe(`${BASE}/api/movies?searchTerm=marvel&page=1`);
   });
+
+  it("encodes special characters in the search term", async () => {
+    let capturedSearchTerm: string | null = null;
+    server.use(
+      http.get(`${BASE}/api/movies`, ({ request }) => {
+        capturedSearchTerm = new URL(request.url).searchParams.get(
+          "searchTerm",
+        );
+        return HttpResponse.json(mockMoviesPage1);
+      }),
+    );
+
+    await api.fetchUpcomingMovies(1, "R&D #2");
+    expect(capturedSearchTerm).toBe("R&D #2");
+  });
 });
 
 describe("api.fetchNowPlayingMovies", () => {
@@ -180,5 +215,20 @@ describe("api.fetchNowPlayingMovies", () => {
 
     await api.fetchNowPlayingMovies(1, "nolan");
     expect(capturedUrl).toBe(`${BASE}/api/movies?searchTerm=nolan&page=1`);
+  });
+
+  it("encodes special characters in the search term", async () => {
+    let capturedSearchTerm: string | null = null;
+    server.use(
+      http.get(`${BASE}/api/movies`, ({ request }) => {
+        capturedSearchTerm = new URL(request.url).searchParams.get(
+          "searchTerm",
+        );
+        return HttpResponse.json(mockMoviesPage1);
+      }),
+    );
+
+    await api.fetchNowPlayingMovies(1, "R&D #2");
+    expect(capturedSearchTerm).toBe("R&D #2");
   });
 });

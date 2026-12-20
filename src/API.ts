@@ -28,6 +28,17 @@ async function fetchJSON<T>(url: string): Promise<T> {
 }
 
 /**
+ * Builds the search endpoint URL, encoding the search term so characters
+ * like `&`, `#`, `+` and `%` can't break the query string.
+ * @param searchTerm - The raw search term entered by the user.
+ * @param page - The page number of the movie list.
+ * @returns The full search endpoint URL.
+ */
+function searchEndpoint(searchTerm: string, page: number): string {
+  return `${BACKEND_API_URL}/api/movies?searchTerm=${encodeURIComponent(searchTerm)}&page=${page}`;
+}
+
+/**
  * The API object provides methods for fetching movies, movie details, credits, and more.
  */
 const api = {
@@ -39,7 +50,7 @@ const api = {
    */
   fetchMovies: async (searchTerm: string, page: number): Promise<Movies> => {
     const endpoint = searchTerm
-      ? `${BACKEND_API_URL}/api/movies?searchTerm=${searchTerm}&page=${page}`
+      ? searchEndpoint(searchTerm, page)
       : `${BACKEND_API_URL}/api/movies?page=${page}`;
     return fetchJSON<Movies>(endpoint);
   },
@@ -74,7 +85,7 @@ const api = {
     searchTerm?: string,
   ): Promise<Movies> => {
     const endpoint = searchTerm
-      ? `${BACKEND_API_URL}/api/movies?searchTerm=${searchTerm}&page=${page}`
+      ? searchEndpoint(searchTerm, page)
       : `${BACKEND_API_URL}/api/movies/upcoming?page=${page}`;
     return fetchJSON<Movies>(endpoint);
   },
@@ -88,7 +99,7 @@ const api = {
     searchTerm?: string,
   ): Promise<Movies> => {
     const endpoint = searchTerm
-      ? `${BACKEND_API_URL}/api/movies?searchTerm=${searchTerm}&page=${page}`
+      ? searchEndpoint(searchTerm, page)
       : `${BACKEND_API_URL}/api/movies/now_playing?page=${page}`;
     return fetchJSON<Movies>(endpoint);
   },
