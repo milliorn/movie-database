@@ -41,7 +41,7 @@ function Movie(): React.JSX.Element {
     });
   }, [movie, movieId]);
 
-  if (!movieId || !isValidMovieId(movieId)) {
+  if (!isValidMovieId(movieId)) {
     return <NotFound />;
   }
 

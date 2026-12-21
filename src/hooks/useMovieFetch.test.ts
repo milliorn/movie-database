@@ -1,8 +1,14 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { server } from "../test/server";
-import { mockCredits, mockMovie, BASE } from "../test/handlers";
+import { api } from "../API";
+import {
+  BASE,
+  INVALID_MOVIE_IDS,
+  mockCredits,
+  mockMovie,
+} from "../test/handlers";
 import { TTL_MS } from "../helpers";
 import useMovieFetch from "./useMoviesFetch";
 
@@ -195,26 +201,25 @@ describe("useMovieFetch", () => {
     expect(parsed.data.title).toBe(mockMovie.title);
   });
 
-  it("does not fetch or cache when the movie id is not numeric", async () => {
-    let requests = 0;
-    server.use(
-      http.get(`${BASE}/*`, () => {
-        requests += 1;
-        return HttpResponse.json({});
-      }),
-    );
-    const badId = "../movies?searchTerm=x#";
-
-    const { result } = renderHook(() => useMovieFetch(badId));
-
-    expect(result.current).toEqual({
-      state: null,
-      loading: false,
-      error: false,
+  describe("with an invalid movie id", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
     });
-    // Let any stray effect or request settle before asserting none happened.
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(requests).toBe(0);
-    expect(localStorage.getItem(badId)).toBeNull();
+
+    it.each(INVALID_MOVIE_IDS)("does not fetch or cache %j", (movieId) => {
+      const fetchMovie = vi.spyOn(api, "fetchMovie");
+      const fetchCredits = vi.spyOn(api, "fetchCredits");
+
+      const { result } = renderHook(() => useMovieFetch(movieId));
+
+      expect(result.current).toEqual({
+        state: null,
+        loading: false,
+        error: false,
+      });
+      expect(fetchMovie).not.toHaveBeenCalled();
+      expect(fetchCredits).not.toHaveBeenCalled();
+      expect(localStorage.getItem(movieId)).toBeNull();
+    });
   });
 });

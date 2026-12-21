@@ -1,8 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "./test/server";
 import { api } from "./API";
-import { mockMovie, mockCredits, mockMoviesPage1, BASE } from "./test/handlers";
+import {
+  BASE,
+  INVALID_MOVIE_IDS,
+  mockCredits,
+  mockMovie,
+  mockMoviesPage1,
+} from "./test/handlers";
 
 /**
  * Mocks GET /api/movies and returns a getter for the last request URL.
@@ -91,22 +97,6 @@ describe("api.fetchMovie", () => {
     expect(capturedUrl).toBe(`${BASE}/api/movie/123`);
   });
 
-  it.each(["..", ".", "../movies?searchTerm=x#", "12a", ""])(
-    "rejects the non-numeric id %j without sending a request",
-    async (movieId) => {
-      let requests = 0;
-      server.use(
-        http.get(`${BASE}/*`, () => {
-          requests += 1;
-          return HttpResponse.json(mockMovie);
-        }),
-      );
-
-      await expect(api.fetchMovie(movieId)).rejects.toThrow("Invalid movie id");
-      expect(requests).toBe(0);
-    },
-  );
-
   it("returns the parsed movie", async () => {
     const result = await api.fetchMovie("123");
     expect(result).toEqual(mockMovie);
@@ -137,24 +127,6 @@ describe("api.fetchCredits", () => {
     expect(capturedUrl).toBe(`${BASE}/api/credits/123`);
   });
 
-  it.each(["..", ".", "../movies?searchTerm=x#", "12a", ""])(
-    "rejects the non-numeric id %j without sending a request",
-    async (movieId) => {
-      let requests = 0;
-      server.use(
-        http.get(`${BASE}/*`, () => {
-          requests += 1;
-          return HttpResponse.json(mockCredits);
-        }),
-      );
-
-      await expect(api.fetchCredits(movieId)).rejects.toThrow(
-        "Invalid movie id",
-      );
-      expect(requests).toBe(0);
-    },
-  );
-
   it("returns the parsed credits", async () => {
     const result = await api.fetchCredits("123");
     expect(result).toEqual(mockCredits);
@@ -169,6 +141,25 @@ describe("api.fetchCredits", () => {
 
     await expect(api.fetchCredits("123")).rejects.toThrow("API error: 500");
   });
+});
+
+describe.each([
+  ["fetchMovie", api.fetchMovie],
+  ["fetchCredits", api.fetchCredits],
+])("api.%s with an invalid id", (_name, fetchById) => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(INVALID_MOVIE_IDS)(
+    "rejects %j without sending a request",
+    async (movieId) => {
+      const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+      await expect(fetchById(movieId)).rejects.toThrow("Invalid movie id");
+      expect(fetchSpy).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("api.fetchTopRatedMovies", () => {
