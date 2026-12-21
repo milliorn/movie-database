@@ -194,4 +194,27 @@ describe("useMovieFetch", () => {
     const parsed = JSON.parse(cached ?? "{}") as { data: { title: string } };
     expect(parsed.data.title).toBe(mockMovie.title);
   });
+
+  it("does not fetch or cache when the movie id is not numeric", async () => {
+    let requests = 0;
+    server.use(
+      http.get(`${BASE}/*`, () => {
+        requests += 1;
+        return HttpResponse.json({});
+      }),
+    );
+    const badId = "../movies?searchTerm=x#";
+
+    const { result } = renderHook(() => useMovieFetch(badId));
+
+    expect(result.current).toEqual({
+      state: null,
+      loading: false,
+      error: false,
+    });
+    // Let any stray effect or request settle before asserting none happened.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(requests).toBe(0);
+    expect(localStorage.getItem(badId)).toBeNull();
+  });
 });

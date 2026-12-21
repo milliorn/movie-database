@@ -61,14 +61,18 @@ const api = {
    * @returns A promise that resolves to a MoviePropTypes object.
    */
   fetchMovie: async (movieId: string): Promise<MoviePropTypes> =>
-    fetchJSON<MoviePropTypes>(`${BACKEND_API_URL}/api/movie/${movieId}`),
+    fetchJSON<MoviePropTypes>(
+      `${BACKEND_API_URL}/api/movie/${encodeURIComponent(movieId)}`,
+    ),
   /**
    * Fetches the credits for a specific movie.
    * @param movieId - The ID of the movie.
    * @returns A promise that resolves to a Credits object.
    */
   fetchCredits: async (movieId: string): Promise<Credits> =>
-    fetchJSON<Credits>(`${BACKEND_API_URL}/api/credits/${movieId}`),
+    fetchJSON<Credits>(
+      `${BACKEND_API_URL}/api/credits/${encodeURIComponent(movieId)}`,
+    ),
   /**
    * Fetches a list of top rated movies based on the page number.
    * @param page - The page number of the movie list.
