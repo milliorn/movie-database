@@ -91,20 +91,21 @@ describe("api.fetchMovie", () => {
     expect(capturedUrl).toBe(`${BASE}/api/movie/123`);
   });
 
-  it("encodes the movie id so it can't change the path or query", async () => {
-    let capturedUrl = "";
-    server.use(
-      http.get(`${BASE}/api/movie/:movieId`, ({ request }) => {
-        capturedUrl = request.url;
-        return HttpResponse.json(mockMovie);
-      }),
-    );
+  it.each(["..", ".", "../movies?searchTerm=x#", "12a", ""])(
+    "rejects the non-numeric id %j without sending a request",
+    async (movieId) => {
+      let requests = 0;
+      server.use(
+        http.get(`${BASE}/*`, () => {
+          requests += 1;
+          return HttpResponse.json(mockMovie);
+        }),
+      );
 
-    await api.fetchMovie("../movies?searchTerm=x#");
-    expect(capturedUrl).toBe(
-      `${BASE}/api/movie/..%2Fmovies%3FsearchTerm%3Dx%23`,
-    );
-  });
+      await expect(api.fetchMovie(movieId)).rejects.toThrow("Invalid movie id");
+      expect(requests).toBe(0);
+    },
+  );
 
   it("returns the parsed movie", async () => {
     const result = await api.fetchMovie("123");
@@ -136,20 +137,23 @@ describe("api.fetchCredits", () => {
     expect(capturedUrl).toBe(`${BASE}/api/credits/123`);
   });
 
-  it("encodes the movie id so it can't change the path or query", async () => {
-    let capturedUrl = "";
-    server.use(
-      http.get(`${BASE}/api/credits/:movieId`, ({ request }) => {
-        capturedUrl = request.url;
-        return HttpResponse.json(mockCredits);
-      }),
-    );
+  it.each(["..", ".", "../movies?searchTerm=x#", "12a", ""])(
+    "rejects the non-numeric id %j without sending a request",
+    async (movieId) => {
+      let requests = 0;
+      server.use(
+        http.get(`${BASE}/*`, () => {
+          requests += 1;
+          return HttpResponse.json(mockCredits);
+        }),
+      );
 
-    await api.fetchCredits("../movies?searchTerm=x#");
-    expect(capturedUrl).toBe(
-      `${BASE}/api/credits/..%2Fmovies%3FsearchTerm%3Dx%23`,
-    );
-  });
+      await expect(api.fetchCredits(movieId)).rejects.toThrow(
+        "Invalid movie id",
+      );
+      expect(requests).toBe(0);
+    },
+  );
 
   it("returns the parsed credits", async () => {
     const result = await api.fetchCredits("123");
