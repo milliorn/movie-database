@@ -1,5 +1,6 @@
 import { BACKEND_API_URL } from "./config";
 import type { Cast, Crew, MoviePropTypes } from "./Global.props";
+import { encodeSearchTerm } from "./helpers";
 
 /**
  * Represents a collection of movies.
@@ -35,7 +36,7 @@ async function fetchJSON<T>(url: string): Promise<T> {
  * @returns The full search endpoint URL.
  */
 function searchEndpoint(searchTerm: string, page: number): string {
-  return `${BACKEND_API_URL}/api/movies?searchTerm=${encodeURIComponent(searchTerm)}&page=${page}`;
+  return `${BACKEND_API_URL}/api/movies?searchTerm=${encodeSearchTerm(searchTerm)}&page=${page}`;
 }
 
 /**

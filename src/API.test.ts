@@ -51,6 +51,21 @@ describe("api.fetchMovies", () => {
     expect(capturedSearchTerm).toBe("Fast & Furious #7 + 100% Amélie");
   });
 
+  it("does not throw on a search term with an unpaired surrogate", async () => {
+    let capturedSearchTerm: string | null = null;
+    server.use(
+      http.get(`${BASE}/api/movies`, ({ request }) => {
+        capturedSearchTerm = new URL(request.url).searchParams.get(
+          "searchTerm",
+        );
+        return HttpResponse.json(mockMoviesPage1);
+      }),
+    );
+
+    await api.fetchMovies("star\uD83C", 1);
+    expect(capturedSearchTerm).toBe("star\uFFFD");
+  });
+
   it("returns the parsed movies response", async () => {
     const result = await api.fetchMovies("", 1);
     expect(result).toEqual(mockMoviesPage1);
