@@ -45,6 +45,7 @@
     "preview": "vite preview",
     "start": "vite",
     "test": "vitest",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "release": "standard-version"

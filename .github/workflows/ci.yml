@@ -49,11 +49,11 @@ jobs:
 
       # vite build does not type-check, so run tsc separately.
       - name: Type-check
-        run: npx tsc --noEmit -p tsconfig.json
+        run: npm run typecheck
 
-      # `npm test` runs vitest in watch mode; `vitest run` runs once.
+      # Vitest runs once, without watching, when CI is set (Actions sets it).
       - name: Test
-        run: npx vitest run
+        run: npm test
 
       - name: Build
         run: npm run build
