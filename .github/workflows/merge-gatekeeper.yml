@@ -3,13 +3,21 @@ name: Merge Gatekeeper
 
 on:
   pull_request:
-    branches:
-      - main
-      - master
+    branches: ["main"]
+
+# A new push to the same PR supersedes the previous gatekeeper run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
   merge-gatekeeper:
     runs-on: ubuntu-latest
+    # Must outlast the gatekeeper's own timeout below.
+    timeout-minutes: 25
     permissions:
       checks: read
       statuses: read
@@ -18,3 +26,8 @@ jobs:
         uses: upsidr/merge-gatekeeper@b4c7f4e9c642b0f8430923df38afdcb6f34a90f4 # v2.1.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          # How long to wait for the other checks. The default (10m) equals
+          # CI's own 10-minute job timeout, so a slow but passing CI run
+          # could make this required check fail. 20m leaves room for queue
+          # time.
+          timeout: 20m
