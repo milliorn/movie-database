@@ -25,11 +25,7 @@ export default [
         ecmaVersion: 2020,
         sourceType: "module",
         ecmaFeatures: { jsx: true },
-        project: [
-          "./tsconfig.json",
-          "./tsconfig.node.json",
-          "./tsconfig.test.json",
-        ],
+        project: ["./tsconfig.json", "./tsconfig.node.json"],
       },
     },
     settings: {
