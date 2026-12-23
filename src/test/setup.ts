@@ -46,7 +46,7 @@ const localStorageMock = new Proxy(store, {
 vi.stubGlobal("localStorage", localStorageMock);
 
 beforeAll(() => {
-  server.listen({ onUnhandledRequest: "error" });
+  server.listen({ onUnhandledFrame: "error" });
 });
 afterEach(() => {
   server.resetHandlers();
