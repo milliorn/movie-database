@@ -58,6 +58,7 @@ configuration:
       - any-glob-to-any-file:
           - tsconfig.json
           - tsconfig.node.json
+          - tsconfig.test.json
           - eslint.config.js
           - vite.config.ts
           - vercel.json
