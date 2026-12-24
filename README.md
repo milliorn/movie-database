@@ -53,6 +53,8 @@ The app runs at `http://localhost:5173`.
 
 Please follow the project's coding style. Run `npm run lint:fix` and `npm run prettier:write` before submitting.
 
+Give the pull request a [Conventional Commits](https://www.conventionalcommits.org/) title, such as `fix: handle empty search results`. Release Please uses it to pick the next version and write the changelog, and skips titles in any other format.
+
 ## License
 
 This project is licensed under the [MIT License](LICENSE).
