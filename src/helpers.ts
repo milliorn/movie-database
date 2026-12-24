@@ -72,7 +72,7 @@ function getPersistedState<T>(key: string): T | null {
 
     return entry.data;
   } catch (error) {
-    console.error("Failed to parse state for key", key, ":", error);
+    console.error("Failed to read state for key", key, ":", error);
     try {
       localStorage.removeItem(key);
     } catch {
