@@ -5,9 +5,11 @@ import {
   encodeSearchTerm,
   getCacheKey,
   getPersistedState,
+  isValidMovieId,
   pruneSearchCache,
   setPersistedState,
 } from "./helpers";
+import { INVALID_MOVIE_IDS } from "./test/handlers";
 
 describe("calcTime", () => {
   it("converts minutes to hours and minutes", () => {
@@ -47,6 +49,16 @@ describe("encodeSearchTerm", () => {
   it("replaces unpaired surrogates with U+FFFD instead of throwing", () => {
     expect(encodeSearchTerm("a\uD83C")).toBe("a%EF%BF%BD");
     expect(encodeSearchTerm("\uDE00b")).toBe("%EF%BF%BDb");
+  });
+});
+
+describe("isValidMovieId", () => {
+  it("accepts numeric IDs", () => {
+    expect(isValidMovieId("123")).toBe(true);
+  });
+
+  it.each(INVALID_MOVIE_IDS)("rejects %j", (movieId) => {
+    expect(isValidMovieId(movieId)).toBe(false);
   });
 });
 
