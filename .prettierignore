@@ -13,5 +13,9 @@ public
 *.woff2
 *.ttf
 
+# Local settings:
+.claude/settings.local.json
+
 # Generated files:
+CHANGELOG.md
 package-lock.json
