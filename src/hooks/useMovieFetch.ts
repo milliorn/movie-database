@@ -94,8 +94,9 @@ function useMovieFetch(
 
       if (cached) {
         // Grabbing from localStorage. No new request starts here, so drop any
-        // pending one and its spinner.
+        // pending one, its spinner and any earlier error.
         latestRequestId.current++;
+        setError(false);
         setLoading(false);
         setState(cached);
         // Restart the entry's TTL each time it is used.

@@ -394,6 +394,18 @@ describe("useMovieFetch (late responses)", () => {
     expect(titles()).toEqual(["Home"]);
   });
 
+  it("clears a search error when the next list comes from the cache", async () => {
+    const { result, titles, search, fail } = await renderLoadedHome();
+
+    search("broken");
+    await fail(1, "broken");
+    expect(result.current.error).toBe(true);
+
+    search("");
+    expect(result.current.error).toBe(false);
+    expect(titles()).toEqual(["Home"]);
+  });
+
   it("does not cache the previous list under a search that fails", async () => {
     const { result, search, fail } = await renderLoadedHome();
 
