@@ -64,6 +64,36 @@ describe("useMovieFetch (list hook)", () => {
     expect(result.current.state.results[2]?.title).toBe("Movie C");
   });
 
+  it("skips movies on the next page that are already listed", async () => {
+    const overlappingFetcher = vi.fn((page: number) =>
+      Promise.resolve(
+        page === 1
+          ? mockMoviesPage1
+          : {
+              ...mockMoviesPage2,
+              results: [...mockMoviesPage1.results, ...mockMoviesPage2.results],
+            },
+      ),
+    );
+    const { result } = renderHook(() =>
+      useMovieFetch(overlappingFetcher, "home"),
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    act(() => {
+      result.current.setIsLoadingMore(true);
+    });
+
+    await waitFor(() => {
+      expect(result.current.state.page).toBe(2);
+    });
+
+    expect(result.current.state.results.map((r) => r.id)).toEqual([1, 2, 3, 4]);
+  });
+
   it("resets results and refetches when search term changes", async () => {
     const { result } = renderHook(() => useMovieFetch(fetcher, "home"));
 
@@ -255,7 +285,7 @@ describe("useMovieFetch (list hook)", () => {
 function moviesFor(title: string, page = 1): MoviesState {
   return {
     page,
-    results: [{ ...mockMovie, title }],
+    results: [{ ...mockMovie, id: page, title }],
     total_pages: 3,
     total_results: 3,
   };

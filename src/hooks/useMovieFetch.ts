@@ -62,11 +62,15 @@ function useMovieFetch(
           );
         }
 
-        setState((prev) => ({
-          ...movies,
-          results:
-            page > 1 ? [...prev.results, ...movies.results] : movies.results,
-        }));
+        setState((prev) => {
+          if (page === 1) return movies;
+
+          // Page 1 can come from an older cache, so a later page may repeat
+          // movies that are already listed.
+          const listedIds = new Set(prev.results.map(({ id }) => id));
+          const added = movies.results.filter(({ id }) => !listedIds.has(id));
+          return { ...movies, results: [...prev.results, ...added] };
+        });
 
         // Save here, where the results and their search term always match.
         if (movies.page === 1 && movies.results.length > 0) {
