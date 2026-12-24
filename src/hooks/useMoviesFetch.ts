@@ -27,11 +27,15 @@ function useMovieFetch(movieId: string): {
   useEffect(() => {
     if (!isValid) return;
 
+    // Set once movieId changes, so a late response can't replace the new movie.
+    let isStale = false;
+
     const fetchMovie = async () => {
       const sessionState = getPersistedState<MovieState>(movieId);
 
       if (sessionState) {
         setState(sessionState);
+        setError(false);
         setLoading(false);
         return;
       }
@@ -54,16 +58,22 @@ function useMovieFetch(movieId: string): {
           directors,
         };
         setPersistedState(movieId, nextState);
+        if (isStale) return;
         setState(nextState);
 
         setLoading(false);
       } catch (_err) {
+        if (isStale) return;
         setError(true);
         setLoading(false);
       }
     };
 
     void fetchMovie();
+
+    return () => {
+      isStale = true;
+    };
   }, [isValid, movieId]);
 
   if (!isValid) return { state: null, loading: false, error: false };

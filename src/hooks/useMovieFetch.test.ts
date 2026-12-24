@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { server } from "../test/server";
@@ -164,6 +164,97 @@ describe("useMovieFetch", () => {
       expect(result.current.state?.title).toBe("Second Movie");
     });
     expect(lastFetchedId).toBe("456");
+  });
+
+  it("ignores a slow movie that responds after movieId changes", async () => {
+    const cached = {
+      ...mockMovie,
+      id: 456,
+      title: "Cached Movie",
+      actors: [],
+      directors: [],
+    };
+    localStorage.setItem(
+      "456",
+      JSON.stringify({ data: cached, timestamp: Date.now() }),
+    );
+    let respond: (movie: typeof mockMovie) => void = () => undefined;
+    vi.spyOn(api, "fetchMovie").mockReturnValueOnce(
+      new Promise((resolve) => {
+        respond = resolve;
+      }),
+    );
+    vi.spyOn(api, "fetchCredits").mockResolvedValueOnce(mockCredits);
+
+    const { result, rerender } = renderHook(
+      ({ movieId }: { movieId: string }) => useMovieFetch(movieId),
+      { initialProps: { movieId: "123" } },
+    );
+    rerender({ movieId: "456" });
+    respond(mockMovie);
+
+    // The late movie is still cached under its own ID.
+    await waitFor(() => {
+      expect(localStorage.getItem("123")).not.toBeNull();
+    });
+    await act(() => Promise.resolve());
+    expect(result.current.state?.title).toBe("Cached Movie");
+    expect(result.current.loading).toBe(false);
+  });
+
+  it("ignores a late failure after movieId changes", async () => {
+    localStorage.setItem(
+      "456",
+      JSON.stringify({
+        data: { ...mockMovie, id: 456, actors: [], directors: [] },
+        timestamp: Date.now(),
+      }),
+    );
+    let fail: (err: Error) => void = () => undefined;
+    vi.spyOn(api, "fetchMovie").mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    vi.spyOn(api, "fetchCredits").mockResolvedValueOnce(mockCredits);
+
+    const { result, rerender } = renderHook(
+      ({ movieId }: { movieId: string }) => useMovieFetch(movieId),
+      { initialProps: { movieId: "123" } },
+    );
+    rerender({ movieId: "456" });
+    await act(async () => {
+      fail(new Error("API down"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(result.current.error).toBe(false);
+    expect(result.current.state?.id).toBe(456);
+  });
+
+  it("clears an error when the next movie comes from the cache", async () => {
+    localStorage.setItem(
+      "456",
+      JSON.stringify({
+        data: { ...mockMovie, id: 456, actors: [], directors: [] },
+        timestamp: Date.now(),
+      }),
+    );
+    vi.spyOn(api, "fetchMovie").mockRejectedValueOnce(new Error("API down"));
+    vi.spyOn(api, "fetchCredits").mockResolvedValueOnce(mockCredits);
+
+    const { result, rerender } = renderHook(
+      ({ movieId }: { movieId: string }) => useMovieFetch(movieId),
+      { initialProps: { movieId: "123" } },
+    );
+    await waitFor(() => {
+      expect(result.current.error).toBe(true);
+    });
+
+    rerender({ movieId: "456" });
+
+    expect(result.current.error).toBe(false);
+    expect(result.current.state?.id).toBe(456);
   });
 
   it("crew with no directors results in an empty directors array", async () => {
