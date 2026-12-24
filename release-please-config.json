@@ -1,6 +1,5 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
-  "bootstrap-sha": "3c43f60e99f1bd5d3f61acc95a8583c97976ba00",
   "include-component-in-tag": false,
   "ignore-pull-request-overrides": true,
   "packages": {
@@ -17,7 +16,11 @@
         { "type": "build", "section": "Build System" },
         { "type": "ci", "section": "Continuous Integration" },
         { "type": "style", "section": "Styles" },
-        { "type": "chore", "section": "Miscellaneous Chores" }
+        {
+          "type": "chore",
+          "section": "Miscellaneous Chores",
+          "hidden": true
+        }
       ]
     }
   }
