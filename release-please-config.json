@@ -16,11 +16,7 @@
         { "type": "build", "section": "Build System" },
         { "type": "ci", "section": "Continuous Integration" },
         { "type": "style", "section": "Styles" },
-        {
-          "type": "chore",
-          "section": "Miscellaneous Chores",
-          "hidden": true
-        }
+        { "type": "chore", "section": "Miscellaneous Chores", "hidden": true }
       ]
     }
   }
