@@ -119,6 +119,36 @@ describe("setPersistedState / getPersistedState", () => {
   });
 });
 
+describe("when the browser blocks localStorage", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(vi.fn());
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      get() {
+        throw new Error("Access is denied");
+      },
+    });
+  });
+
+  afterEach(() => {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    vi.restoreAllMocks();
+  });
+
+  it("reads as a cache miss instead of throwing", () => {
+    expect(getPersistedState("anyKey")).toBeNull();
+  });
+
+  it("skips saving and pruning instead of throwing", () => {
+    expect(() => {
+      setPersistedState("anyKey", {});
+      pruneSearchCache("home");
+    }).not.toThrow();
+  });
+});
+
 describe("pruneSearchCache", () => {
   beforeEach(() => {
     vi.useFakeTimers();

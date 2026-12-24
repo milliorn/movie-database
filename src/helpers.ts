@@ -73,7 +73,11 @@ function getPersistedState<T>(key: string): T | null {
     return entry.data;
   } catch (error) {
     console.error("Failed to parse state for key", key, ":", error);
-    localStorage.removeItem(key);
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // Storage is blocked by the browser, so there is nothing to remove.
+    }
     return null;
   }
 }
@@ -117,8 +121,16 @@ const SEARCH_CACHE_LIMIT = 30;
 function pruneSearchCache(prefix: string): void {
   const pattern = `${prefix}Search_`;
   const entries: { key: string; timestamp: number }[] = [];
+  let keys: string[];
 
-  for (const key of Object.keys(localStorage)) {
+  try {
+    keys = Object.keys(localStorage);
+  } catch {
+    // Storage is blocked by the browser, so there is nothing to prune.
+    return;
+  }
+
+  for (const key of keys) {
     if (key.startsWith(pattern)) {
       try {
         const raw = localStorage.getItem(key);
