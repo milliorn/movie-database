@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { server } from "../test/server";
 import { api } from "../API";
 import {
@@ -201,12 +201,9 @@ describe("useMovieFetch", () => {
     expect(parsed.data.title).toBe(mockMovie.title);
   });
 
-  describe("with an invalid movie id", () => {
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
-
-    it.each(INVALID_MOVIE_IDS)("does not fetch or cache %j", (movieId) => {
+  it.each(INVALID_MOVIE_IDS)(
+    "does not fetch or cache invalid id %j",
+    (movieId) => {
       const fetchMovie = vi.spyOn(api, "fetchMovie");
       const fetchCredits = vi.spyOn(api, "fetchCredits");
 
@@ -220,6 +217,6 @@ describe("useMovieFetch", () => {
       expect(fetchMovie).not.toHaveBeenCalled();
       expect(fetchCredits).not.toHaveBeenCalled();
       expect(localStorage.getItem(movieId)).toBeNull();
-    });
-  });
+    },
+  );
 });

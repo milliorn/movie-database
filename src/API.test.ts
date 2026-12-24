@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "./test/server";
 import { api } from "./API";
@@ -147,10 +147,6 @@ describe.each([
   ["fetchMovie", api.fetchMovie],
   ["fetchCredits", api.fetchCredits],
 ])("api.%s with an invalid id", (_name, fetchById) => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it.each(INVALID_MOVIE_IDS)(
     "rejects %j without sending a request",
     async (movieId) => {

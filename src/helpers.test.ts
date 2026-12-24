@@ -9,6 +9,7 @@ import {
   pruneSearchCache,
   setPersistedState,
 } from "./helpers";
+import { INVALID_MOVIE_IDS } from "./test/handlers";
 
 describe("calcTime", () => {
   it("converts minutes to hours and minutes", () => {
@@ -56,10 +57,8 @@ describe("isValidMovieId", () => {
     expect(isValidMovieId("123")).toBe(true);
   });
 
-  it("rejects empty, non-numeric and path-like IDs", () => {
-    expect(isValidMovieId("")).toBe(false);
-    expect(isValidMovieId("12a")).toBe(false);
-    expect(isValidMovieId("../movies?searchTerm=x#")).toBe(false);
+  it.each(INVALID_MOVIE_IDS)("rejects %j", (movieId) => {
+    expect(isValidMovieId(movieId)).toBe(false);
   });
 });
 
