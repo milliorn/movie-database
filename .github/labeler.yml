@@ -62,6 +62,8 @@ configuration:
           - .gitignore
           - .prettierignore
           - .prettierrc
+          - .release-please-manifest.json
+          - release-please-config.json
 
 build:
   - changed-files:
