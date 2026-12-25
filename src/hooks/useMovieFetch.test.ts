@@ -9,8 +9,23 @@ import {
   mockCredits,
   mockMovie,
 } from "../test/handlers";
-import { TTL_MS } from "../helpers";
+import { setPersistedState, TTL_MS } from "../helpers";
 import useMovieFetch from "./useMoviesFetch";
+
+/** Opens movie 123 with movie 456 already cached. Mock the API first. */
+function renderWithNextMovieCached() {
+  setPersistedState("456", {
+    ...mockMovie,
+    id: 456,
+    title: "Cached Movie",
+    actors: [],
+    directors: [],
+  });
+  return renderHook(
+    ({ movieId }: { movieId: string }) => useMovieFetch(movieId),
+    { initialProps: { movieId: "123" } },
+  );
+}
 
 describe("useMovieFetch", () => {
   it("starts in a loading state", () => {
@@ -167,17 +182,6 @@ describe("useMovieFetch", () => {
   });
 
   it("ignores a slow movie that responds after movieId changes", async () => {
-    const cached = {
-      ...mockMovie,
-      id: 456,
-      title: "Cached Movie",
-      actors: [],
-      directors: [],
-    };
-    localStorage.setItem(
-      "456",
-      JSON.stringify({ data: cached, timestamp: Date.now() }),
-    );
     let respond: (movie: typeof mockMovie) => void = () => undefined;
     vi.spyOn(api, "fetchMovie").mockReturnValueOnce(
       new Promise((resolve) => {
@@ -186,10 +190,7 @@ describe("useMovieFetch", () => {
     );
     vi.spyOn(api, "fetchCredits").mockResolvedValueOnce(mockCredits);
 
-    const { result, rerender } = renderHook(
-      ({ movieId }: { movieId: string }) => useMovieFetch(movieId),
-      { initialProps: { movieId: "123" } },
-    );
+    const { result, rerender } = renderWithNextMovieCached();
     rerender({ movieId: "456" });
     respond(mockMovie);
 
@@ -203,13 +204,6 @@ describe("useMovieFetch", () => {
   });
 
   it("ignores a late failure after movieId changes", async () => {
-    localStorage.setItem(
-      "456",
-      JSON.stringify({
-        data: { ...mockMovie, id: 456, actors: [], directors: [] },
-        timestamp: Date.now(),
-      }),
-    );
     let fail: (err: Error) => void = () => undefined;
     vi.spyOn(api, "fetchMovie").mockReturnValueOnce(
       new Promise((_resolve, reject) => {
@@ -218,10 +212,7 @@ describe("useMovieFetch", () => {
     );
     vi.spyOn(api, "fetchCredits").mockResolvedValueOnce(mockCredits);
 
-    const { result, rerender } = renderHook(
-      ({ movieId }: { movieId: string }) => useMovieFetch(movieId),
-      { initialProps: { movieId: "123" } },
-    );
+    const { result, rerender } = renderWithNextMovieCached();
     rerender({ movieId: "456" });
     await act(async () => {
       fail(new Error("API down"));
@@ -233,20 +224,10 @@ describe("useMovieFetch", () => {
   });
 
   it("clears an error when the next movie comes from the cache", async () => {
-    localStorage.setItem(
-      "456",
-      JSON.stringify({
-        data: { ...mockMovie, id: 456, actors: [], directors: [] },
-        timestamp: Date.now(),
-      }),
-    );
     vi.spyOn(api, "fetchMovie").mockRejectedValueOnce(new Error("API down"));
     vi.spyOn(api, "fetchCredits").mockResolvedValueOnce(mockCredits);
 
-    const { result, rerender } = renderHook(
-      ({ movieId }: { movieId: string }) => useMovieFetch(movieId),
-      { initialProps: { movieId: "123" } },
-    );
+    const { result, rerender } = renderWithNextMovieCached();
     await waitFor(() => {
       expect(result.current.error).toBe(true);
     });
