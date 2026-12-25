@@ -427,6 +427,18 @@ describe("useMovieFetch (late responses)", () => {
     expect(result.current.loading).toBe(false);
   });
 
+  it("does not cache a response that arrives after leaving the page", async () => {
+    const older = createManualFetcher();
+    const newer = createManualFetcher();
+
+    renderHook(() => useMovieFetch(older.fetcher, "home")).unmount();
+    renderHook(() => useMovieFetch(newer.fetcher, "home"));
+    await newer.respond(1, "", "Newer");
+    await older.respond(1, "", "Older");
+
+    expect(cachedTitles("homeState")).toEqual(["Newer"]);
+  });
+
   it("ignores a late failure from an abandoned search", async () => {
     const { result, titles, search, fail } = await renderLoadedHome();
 

@@ -103,9 +103,6 @@ function useMovieFetch(
 
   useEffect(() => {
     const load = async () => {
-      // Drop any pending request, whether or not the new list is cached.
-      latestRequestId.current++;
-
       const cacheKey = getCacheKey(cachePrefix, searchTerm);
       const cached = getPersistedState<MoviesState>(cacheKey);
 
@@ -126,6 +123,11 @@ function useMovieFetch(
     };
 
     void load();
+
+    // Drop any pending request when the search changes or the page is left.
+    return () => {
+      latestRequestId.current += 1;
+    };
   }, [searchTerm, fetchMovies, cachePrefix]);
 
   useEffect(() => {
