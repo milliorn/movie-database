@@ -9,7 +9,7 @@ import {
   mockCredits,
   mockMovie,
 } from "../test/handlers";
-import { setPersistedState, TTL_MS } from "../helpers";
+import { getPersistedState, setPersistedState, TTL_MS } from "../helpers";
 import useMovieFetch from "./useMoviesFetch";
 
 /** Opens movie 123 with movie 456 already cached. Mock the API first. */
@@ -201,6 +201,34 @@ describe("useMovieFetch", () => {
     await act(() => Promise.resolve());
     expect(result.current.state?.title).toBe("Cached Movie");
     expect(result.current.loading).toBe(false);
+  });
+
+  it("keeps the newer cache entry when an older request responds last", async () => {
+    let respond: (movie: typeof mockMovie) => void = () => undefined;
+    vi.spyOn(api, "fetchMovie")
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          respond = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({ ...mockMovie, title: "Newer" });
+    vi.spyOn(api, "fetchCredits")
+      .mockResolvedValueOnce(mockCredits)
+      .mockResolvedValueOnce(mockCredits);
+
+    const { result, rerender } = renderWithNextMovieCached();
+    rerender({ movieId: "456" });
+    rerender({ movieId: "123" });
+    await waitFor(() => {
+      expect(result.current.state?.title).toBe("Newer");
+    });
+    await act(async () => {
+      respond({ ...mockMovie, title: "Older" });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(result.current.state?.title).toBe("Newer");
+    expect(getPersistedState<typeof mockMovie>("123")?.title).toBe("Newer");
   });
 
   it("ignores a late failure after movieId changes", async () => {

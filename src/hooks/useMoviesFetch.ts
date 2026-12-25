@@ -57,7 +57,11 @@ function useMovieFetch(movieId: string): {
           actors: credits.cast,
           directors,
         };
-        setPersistedState(movieId, nextState);
+        // A late response is still worth caching, unless a newer request for the
+        // same movie has already saved its own.
+        if (!isStale || !getPersistedState(movieId)) {
+          setPersistedState(movieId, nextState);
+        }
         if (isStale) return;
         setState(nextState);
 
