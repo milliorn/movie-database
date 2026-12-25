@@ -17,7 +17,7 @@ export interface MovieFetchResult {
   error: boolean;
   searchTerm: string;
   setSearchTerm: React.Dispatch<React.SetStateAction<string>>;
-  setIsLoadingMore: React.Dispatch<React.SetStateAction<boolean>>;
+  setIsLoadingMore: (value: boolean) => void;
 }
 
 function useMovieFetch(
@@ -26,17 +26,27 @@ function useMovieFetch(
   sortByDate = false,
 ): MovieFetchResult {
   const [error, setError] = useState(false);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  // The search term Load More was clicked for, or null when it isn't running.
+  const [loadMoreTerm, setLoadMoreTerm] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTermState] = useState("");
   const [state, setState] = useState(moviesState);
   // Only the latest request may update state or the cache.
   const latestRequestId = useRef(0);
+  // A click can land just before a new term renders. Comparing the terms keeps
+  // it from requesting the next page of the new search.
+  const isLoadingMore = loadMoreTerm === searchTerm;
 
-  // Cancel Load More in the same render as the new term, or it would also
-  // request the next page of the new search.
+  const setIsLoadingMore = useCallback(
+    (value: boolean) => {
+      setLoadMoreTerm(value ? searchTerm : null);
+    },
+    [searchTerm],
+  );
+
+  // Cancel Load More for good, so returning to its term doesn't restart it.
   const setSearchTerm = useCallback((value: React.SetStateAction<string>) => {
-    setIsLoadingMore(false);
+    setLoadMoreTerm(null);
     setSearchTermState(value);
   }, []);
 
@@ -84,7 +94,7 @@ function useMovieFetch(
       } finally {
         if (requestId === latestRequestId.current) {
           setLoading(false);
-          setIsLoadingMore(false);
+          setLoadMoreTerm(null);
         }
       }
     },

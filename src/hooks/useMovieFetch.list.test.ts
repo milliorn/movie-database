@@ -413,6 +413,20 @@ describe("useMovieFetch (late responses)", () => {
     expect(titles()).toEqual(["Batman", "Batman page 2"]);
   });
 
+  it("ignores a Load More click made just before a new search renders", async () => {
+    const { fetcher, result, titles, respond } = await renderLoadedHome();
+
+    act(() => {
+      result.current.setSearchTerm("batman");
+      result.current.setIsLoadingMore(true);
+    });
+    expect(fetcher).not.toHaveBeenCalledWith(2, "batman");
+
+    await respond(1, "batman", "Batman");
+    expect(titles()).toEqual(["Batman"]);
+    expect(result.current.loading).toBe(false);
+  });
+
   it("ignores a late failure from an abandoned search", async () => {
     const { result, titles, search, fail } = await renderLoadedHome();
 
