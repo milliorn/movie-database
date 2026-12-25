@@ -51,6 +51,19 @@ function setPersistedState(key: string, data: unknown): void {
 }
 
 /**
+ * Removes a localStorage entry, ignoring browsers that block storage.
+ *
+ * @param key - The localStorage key.
+ */
+function removePersistedState(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Storage is blocked by the browser, so the entry can't be removed.
+  }
+}
+
+/**
  * Retrieves persisted state from localStorage, returning null if missing or expired.
  *
  * @param key - The localStorage key.
@@ -72,8 +85,8 @@ function getPersistedState<T>(key: string): T | null {
 
     return entry.data;
   } catch (error) {
-    console.error("Failed to parse state for key", key, ":", error);
-    localStorage.removeItem(key);
+    console.error("Failed to read state for key", key, ":", error);
+    removePersistedState(key);
     return null;
   }
 }
@@ -117,8 +130,16 @@ const SEARCH_CACHE_LIMIT = 30;
 function pruneSearchCache(prefix: string): void {
   const pattern = `${prefix}Search_`;
   const entries: { key: string; timestamp: number }[] = [];
+  let keys: string[];
 
-  for (const key of Object.keys(localStorage)) {
+  try {
+    keys = Object.keys(localStorage);
+  } catch {
+    // Storage is blocked by the browser, so there is nothing to prune.
+    return;
+  }
+
+  for (const key of keys) {
     if (key.startsWith(pattern)) {
       try {
         const raw = localStorage.getItem(key);
@@ -128,7 +149,7 @@ function pruneSearchCache(prefix: string): void {
           entries.push({ key, timestamp });
         }
       } catch {
-        localStorage.removeItem(key);
+        removePersistedState(key);
       }
     }
   }
@@ -138,7 +159,7 @@ function pruneSearchCache(prefix: string): void {
       .sort((a, b) => a.timestamp - b.timestamp)
       .slice(0, entries.length - SEARCH_CACHE_LIMIT)
       .forEach(({ key }) => {
-        localStorage.removeItem(key);
+        removePersistedState(key);
       });
   }
 }

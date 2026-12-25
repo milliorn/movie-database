@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { server } from "../test/server";
@@ -9,8 +9,23 @@ import {
   mockCredits,
   mockMovie,
 } from "../test/handlers";
-import { TTL_MS } from "../helpers";
+import { getPersistedState, setPersistedState, TTL_MS } from "../helpers";
 import useMovieFetch from "./useMoviesFetch";
+
+/** Opens movie 123 with movie 456 already cached. Mock the API first. */
+function renderWithNextMovieCached() {
+  setPersistedState("456", {
+    ...mockMovie,
+    id: 456,
+    title: "Cached Movie",
+    actors: [],
+    directors: [],
+  });
+  return renderHook(
+    ({ movieId }: { movieId: string }) => useMovieFetch(movieId),
+    { initialProps: { movieId: "123" } },
+  );
+}
 
 describe("useMovieFetch", () => {
   it("starts in a loading state", () => {
@@ -164,6 +179,91 @@ describe("useMovieFetch", () => {
       expect(result.current.state?.title).toBe("Second Movie");
     });
     expect(lastFetchedId).toBe("456");
+  });
+
+  it("ignores a slow movie that responds after movieId changes", async () => {
+    let respond: (movie: typeof mockMovie) => void = () => undefined;
+    vi.spyOn(api, "fetchMovie").mockReturnValueOnce(
+      new Promise((resolve) => {
+        respond = resolve;
+      }),
+    );
+    vi.spyOn(api, "fetchCredits").mockResolvedValueOnce(mockCredits);
+
+    const { result, rerender } = renderWithNextMovieCached();
+    rerender({ movieId: "456" });
+    respond(mockMovie);
+
+    // The late movie is still cached under its own ID.
+    await waitFor(() => {
+      expect(localStorage.getItem("123")).not.toBeNull();
+    });
+    await act(() => Promise.resolve());
+    expect(result.current.state?.title).toBe("Cached Movie");
+    expect(result.current.loading).toBe(false);
+  });
+
+  it("keeps the newer cache entry when an older request responds last", async () => {
+    let respond: (movie: typeof mockMovie) => void = () => undefined;
+    vi.spyOn(api, "fetchMovie")
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          respond = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({ ...mockMovie, title: "Newer" });
+    vi.spyOn(api, "fetchCredits")
+      .mockResolvedValueOnce(mockCredits)
+      .mockResolvedValueOnce(mockCredits);
+
+    const { result, rerender } = renderWithNextMovieCached();
+    rerender({ movieId: "456" });
+    rerender({ movieId: "123" });
+    await waitFor(() => {
+      expect(result.current.state?.title).toBe("Newer");
+    });
+    await act(async () => {
+      respond({ ...mockMovie, title: "Older" });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(result.current.state?.title).toBe("Newer");
+    expect(getPersistedState<typeof mockMovie>("123")?.title).toBe("Newer");
+  });
+
+  it("ignores a late failure after movieId changes", async () => {
+    let fail: (err: Error) => void = () => undefined;
+    vi.spyOn(api, "fetchMovie").mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    vi.spyOn(api, "fetchCredits").mockResolvedValueOnce(mockCredits);
+
+    const { result, rerender } = renderWithNextMovieCached();
+    rerender({ movieId: "456" });
+    await act(async () => {
+      fail(new Error("API down"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(result.current.error).toBe(false);
+    expect(result.current.state?.id).toBe(456);
+  });
+
+  it("clears an error when the next movie comes from the cache", async () => {
+    vi.spyOn(api, "fetchMovie").mockRejectedValueOnce(new Error("API down"));
+    vi.spyOn(api, "fetchCredits").mockResolvedValueOnce(mockCredits);
+
+    const { result, rerender } = renderWithNextMovieCached();
+    await waitFor(() => {
+      expect(result.current.error).toBe(true);
+    });
+
+    rerender({ movieId: "456" });
+
+    expect(result.current.error).toBe(false);
+    expect(result.current.state?.id).toBe(456);
   });
 
   it("crew with no directors results in an empty directors array", async () => {

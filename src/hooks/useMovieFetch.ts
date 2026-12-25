@@ -1,5 +1,5 @@
 import type React from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getCacheKey,
   getPersistedState,
@@ -17,7 +17,7 @@ export interface MovieFetchResult {
   error: boolean;
   searchTerm: string;
   setSearchTerm: React.Dispatch<React.SetStateAction<string>>;
-  setIsLoadingMore: React.Dispatch<React.SetStateAction<boolean>>;
+  setIsLoadingMore: (value: boolean) => void;
 }
 
 function useMovieFetch(
@@ -26,18 +26,40 @@ function useMovieFetch(
   sortByDate = false,
 ): MovieFetchResult {
   const [error, setError] = useState(false);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  // The search term Load More was clicked for, or null when it isn't running.
+  const [loadMoreTerm, setLoadMoreTerm] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchTerm, setSearchTermState] = useState("");
   const [state, setState] = useState(moviesState);
+  // Only the latest request may update state or the cache.
+  const latestRequestId = useRef(0);
+  // A click can land just before a new term renders. Comparing the terms keeps
+  // it from requesting the next page of the new search.
+  const isLoadingMore = loadMoreTerm === searchTerm;
+
+  const setIsLoadingMore = useCallback(
+    (value: boolean) => {
+      setLoadMoreTerm(value ? searchTerm : null);
+    },
+    [searchTerm],
+  );
+
+  // Cancel Load More for good, so returning to its term doesn't restart it.
+  const setSearchTerm = useCallback((value: React.SetStateAction<string>) => {
+    setLoadMoreTerm(null);
+    setSearchTermState(value);
+  }, []);
 
   const fetchMovies = useCallback(
     async (page: number, searchTerm = "") => {
+      const requestId = ++latestRequestId.current;
+
       try {
         setError(false);
         setLoading(true);
 
         const movies = await fetcher(page, searchTerm);
+        if (requestId !== latestRequestId.current) return;
 
         if (sortByDate) {
           const getTime = (date: string) => {
@@ -50,19 +72,33 @@ function useMovieFetch(
           );
         }
 
-        setState((prev) => ({
-          ...movies,
-          results:
-            page > 1 ? [...prev.results, ...movies.results] : movies.results,
-        }));
+        setState((prev) => {
+          if (page === 1) return movies;
+
+          // Page 1 can come from an older cache, so a later page may repeat
+          // movies that are already listed.
+          const listedIds = new Set(prev.results.map(({ id }) => id));
+          const added = movies.results.filter(({ id }) => !listedIds.has(id));
+          return { ...movies, results: [...prev.results, ...added] };
+        });
+
+        // Save here, where the results and their search term always match.
+        if (movies.page === 1 && movies.results.length > 0) {
+          setPersistedState(getCacheKey(cachePrefix, searchTerm), movies);
+          if (searchTerm) pruneSearchCache(cachePrefix);
+        }
       } catch (err) {
+        if (requestId !== latestRequestId.current) return;
         setError(true);
         console.error("Failed to fetch movies:", err);
       } finally {
-        setLoading(false);
+        if (requestId === latestRequestId.current) {
+          setLoading(false);
+          setLoadMoreTerm(null);
+        }
       }
     },
-    [fetcher, sortByDate],
+    [cachePrefix, fetcher, sortByDate],
   );
 
   useEffect(() => {
@@ -71,8 +107,13 @@ function useMovieFetch(
       const cached = getPersistedState<MoviesState>(cacheKey);
 
       if (cached) {
-        // Grabbing from localStorage
+        // Grabbing from localStorage. No new request starts here, so clear the
+        // dropped request's spinner and any earlier error.
+        setError(false);
+        setLoading(false);
         setState(cached);
+        // Restart the entry's TTL each time it is used.
+        setPersistedState(cacheKey, cached);
         return;
       }
 
@@ -82,6 +123,11 @@ function useMovieFetch(
     };
 
     void load();
+
+    // Drop any pending request when the search changes or the page is left.
+    return () => {
+      latestRequestId.current += 1;
+    };
   }, [searchTerm, fetchMovies, cachePrefix]);
 
   useEffect(() => {
@@ -89,18 +135,10 @@ function useMovieFetch(
 
     const loadMore = async () => {
       await fetchMovies(state.page + 1, searchTerm);
-      setIsLoadingMore(false);
     };
 
     void loadMore();
   }, [fetchMovies, isLoadingMore, searchTerm, state.page]);
-
-  useEffect(() => {
-    if (state.results.length === 0 || state.page !== 1) return;
-
-    setPersistedState(getCacheKey(cachePrefix, searchTerm), state);
-    if (searchTerm) pruneSearchCache(cachePrefix);
-  }, [searchTerm, state, cachePrefix]);
 
   return { state, loading, error, searchTerm, setSearchTerm, setIsLoadingMore };
 }

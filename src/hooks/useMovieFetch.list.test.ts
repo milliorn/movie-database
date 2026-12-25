@@ -8,7 +8,7 @@ import {
   mockMoviesPage2,
   BASE,
 } from "../test/handlers";
-import { TTL_MS } from "../helpers";
+import { getPersistedState, TTL_MS } from "../helpers";
 import type { MoviePropTypes } from "../Global.props";
 import type { MoviesState } from "./props";
 import useMovieFetch from "./useMovieFetch";
@@ -62,6 +62,36 @@ describe("useMovieFetch (list hook)", () => {
     expect(result.current.state.page).toBe(2);
     expect(result.current.state.results[0]?.title).toBe("Movie A");
     expect(result.current.state.results[2]?.title).toBe("Movie C");
+  });
+
+  it("skips movies on the next page that are already listed", async () => {
+    const overlappingFetcher = vi.fn((page: number) =>
+      Promise.resolve(
+        page === 1
+          ? mockMoviesPage1
+          : {
+              ...mockMoviesPage2,
+              results: [...mockMoviesPage1.results, ...mockMoviesPage2.results],
+            },
+      ),
+    );
+    const { result } = renderHook(() =>
+      useMovieFetch(overlappingFetcher, "home"),
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    act(() => {
+      result.current.setIsLoadingMore(true);
+    });
+
+    await waitFor(() => {
+      expect(result.current.state.page).toBe(2);
+    });
+
+    expect(result.current.state.results.map((r) => r.id)).toEqual([1, 2, 3, 4]);
   });
 
   it("resets results and refetches when search term changes", async () => {
@@ -248,5 +278,197 @@ describe("useMovieFetch (list hook)", () => {
       k.startsWith("homeSearch_"),
     );
     expect(remaining.length).toBeLessThanOrEqual(30);
+  });
+});
+
+/** Movies whose single result is named after the request it answers. */
+function moviesFor(title: string, page = 1): MoviesState {
+  return {
+    page,
+    results: [{ ...mockMovie, id: page, title }],
+    total_pages: 3,
+    total_results: 3,
+  };
+}
+
+/** A fetcher whose responses arrive only when the test sends them. */
+function createManualFetcher() {
+  const pending = new Map<
+    string,
+    { resolve: (movies: MoviesState) => void; reject: (err: Error) => void }
+  >();
+  const key = (page: number, term: string) => `${term}:${String(page)}`;
+
+  const take = (page: number, term: string) => {
+    const request = pending.get(key(page, term));
+    if (!request) throw new Error(`No request for ${key(page, term)}`);
+    return request;
+  };
+
+  return {
+    fetcher: vi.fn(
+      (page: number, term: string) =>
+        new Promise<MoviesState>((resolve, reject) => {
+          pending.set(key(page, term), { resolve, reject });
+        }),
+    ),
+    respond: (page: number, term: string, title: string) =>
+      act(async () => {
+        take(page, term).resolve(moviesFor(title, page));
+        await Promise.resolve();
+      }),
+    fail: (page: number, term: string) =>
+      act(async () => {
+        take(page, term).reject(new Error("API down"));
+        await Promise.resolve();
+      }),
+  };
+}
+
+const cachedTitles = (key: string) =>
+  getPersistedState<MoviesState>(key)?.results.map((movie) => movie.title);
+
+describe("useMovieFetch (late responses)", () => {
+  async function renderLoadedHome() {
+    const manual = createManualFetcher();
+    const { result } = renderHook(() => useMovieFetch(manual.fetcher, "home"));
+    await manual.respond(1, "", "Home");
+
+    const titles = () => result.current.state.results.map((m) => m.title);
+    const search = (term: string) => {
+      act(() => {
+        result.current.setSearchTerm(term);
+      });
+    };
+    const loadMore = () => {
+      act(() => {
+        result.current.setIsLoadingMore(true);
+      });
+    };
+
+    expect(titles()).toEqual(["Home"]);
+    return { ...manual, result, titles, search, loadMore };
+  }
+
+  it("ignores a slow search that was cleared before it responded", async () => {
+    const { result, titles, search, respond } = await renderLoadedHome();
+
+    search("slow");
+    expect(result.current.loading).toBe(true);
+    search("");
+    expect(result.current.loading).toBe(false);
+    await respond(1, "slow", "Slow");
+
+    expect(titles()).toEqual(["Home"]);
+    expect(result.current.loading).toBe(false);
+    expect(cachedTitles("homeState")).toEqual(["Home"]);
+    expect(cachedTitles("homeSearch_slow")).toBeUndefined();
+  });
+
+  it("ignores search A when it responds after search B", async () => {
+    const { result, titles, search, respond } = await renderLoadedHome();
+
+    search("a");
+    search("b");
+    await respond(1, "b", "B");
+    await respond(1, "a", "A");
+
+    expect(titles()).toEqual(["B"]);
+    expect(result.current.loading).toBe(false);
+    expect(cachedTitles("homeSearch_b")).toEqual(["B"]);
+    expect(cachedTitles("homeSearch_a")).toBeUndefined();
+  });
+
+  it("keeps loading when search A responds before search B", async () => {
+    const { result, titles, search, respond } = await renderLoadedHome();
+
+    search("a");
+    search("b");
+    await respond(1, "a", "A");
+
+    expect(titles()).toEqual([]);
+    expect(result.current.loading).toBe(true);
+
+    await respond(1, "b", "B");
+    expect(titles()).toEqual(["B"]);
+    expect(result.current.loading).toBe(false);
+  });
+
+  it("drops a pending Load More when the search term changes", async () => {
+    const { fetcher, titles, search, loadMore, respond } =
+      await renderLoadedHome();
+
+    loadMore();
+    search("batman");
+    expect(fetcher).not.toHaveBeenCalledWith(2, "batman");
+
+    await respond(1, "batman", "Batman");
+    await respond(2, "", "Home page 2");
+    expect(titles()).toEqual(["Batman"]);
+    expect(cachedTitles("homeSearch_batman")).toEqual(["Batman"]);
+
+    // Load More still works for the new search.
+    loadMore();
+    await respond(2, "batman", "Batman page 2");
+    expect(titles()).toEqual(["Batman", "Batman page 2"]);
+  });
+
+  it("ignores a Load More click made just before a new search renders", async () => {
+    const { fetcher, result, titles, respond } = await renderLoadedHome();
+
+    act(() => {
+      result.current.setSearchTerm("batman");
+      result.current.setIsLoadingMore(true);
+    });
+    expect(fetcher).not.toHaveBeenCalledWith(2, "batman");
+
+    await respond(1, "batman", "Batman");
+    expect(titles()).toEqual(["Batman"]);
+    expect(result.current.loading).toBe(false);
+  });
+
+  it("does not cache a response that arrives after leaving the page", async () => {
+    const older = createManualFetcher();
+    const newer = createManualFetcher();
+
+    renderHook(() => useMovieFetch(older.fetcher, "home")).unmount();
+    renderHook(() => useMovieFetch(newer.fetcher, "home"));
+    await newer.respond(1, "", "Newer");
+    await older.respond(1, "", "Older");
+
+    expect(cachedTitles("homeState")).toEqual(["Newer"]);
+  });
+
+  it("ignores a late failure from an abandoned search", async () => {
+    const { result, titles, search, fail } = await renderLoadedHome();
+
+    search("slow");
+    search("");
+    await fail(1, "slow");
+
+    expect(result.current.error).toBe(false);
+    expect(titles()).toEqual(["Home"]);
+  });
+
+  it("clears a search error when the next list comes from the cache", async () => {
+    const { result, titles, search, fail } = await renderLoadedHome();
+
+    search("broken");
+    await fail(1, "broken");
+    expect(result.current.error).toBe(true);
+
+    search("");
+    expect(result.current.error).toBe(false);
+    expect(titles()).toEqual(["Home"]);
+  });
+
+  it("does not cache the previous list under a search that fails", async () => {
+    const { result, search, fail } = await renderLoadedHome();
+
+    search("broken");
+    await fail(1, "broken");
+
+    expect(result.current.error).toBe(true);
+    expect(cachedTitles("homeSearch_broken")).toBeUndefined();
   });
 });
