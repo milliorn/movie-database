@@ -156,6 +156,30 @@ describe("pruneSearchCache", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    { name: "old entries", entry: '{"data":{},"timestamp":1}', removals: 5 },
+    { name: "corrupted entries", entry: "invalid-json{", removals: 35 },
+  ])("does not throw when $name cannot be removed", ({ entry, removals }) => {
+    const removeItem = vi.fn(() => {
+      throw new Error("Access is denied");
+    });
+    const storage = Object.create({
+      getItem: () => entry,
+      removeItem,
+    }) as Record<string, string>;
+    for (let i = 0; i < 35; i++) {
+      storage[`homeSearch_query${String(i)}`] = entry;
+    }
+    vi.stubGlobal("localStorage", storage);
+
+    expect(() => {
+      pruneSearchCache("home");
+    }).not.toThrow();
+    // One failed removal does not stop the others.
+    expect(removeItem).toHaveBeenCalledTimes(removals);
   });
 
   it("does not prune when entries are within the limit", () => {
