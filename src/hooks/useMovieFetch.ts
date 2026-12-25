@@ -103,13 +103,15 @@ function useMovieFetch(
 
   useEffect(() => {
     const load = async () => {
+      // Drop any pending request, whether or not the new list is cached.
+      latestRequestId.current++;
+
       const cacheKey = getCacheKey(cachePrefix, searchTerm);
       const cached = getPersistedState<MoviesState>(cacheKey);
 
       if (cached) {
-        // Grabbing from localStorage. No new request starts here, so drop any
-        // pending one, its spinner and any earlier error.
-        latestRequestId.current++;
+        // Grabbing from localStorage. No new request starts here, so clear the
+        // dropped request's spinner and any earlier error.
         setError(false);
         setLoading(false);
         setState(cached);
