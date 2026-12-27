@@ -6,6 +6,7 @@ import {
   pruneSearchCache,
   setPersistedState,
 } from "../helpers";
+import type { MoviePropTypes } from "../Global.props";
 import type { MoviesState } from "./props";
 import { moviesState } from "./props";
 
@@ -18,6 +19,15 @@ export interface MovieFetchResult {
   searchTerm: string;
   setSearchTerm: React.Dispatch<React.SetStateAction<string>>;
   setIsLoadingMore: (value: boolean) => void;
+}
+
+function releaseTime(date: string) {
+  const time = new Date(date).getTime();
+  return isNaN(time) ? -Infinity : time;
+}
+
+function newestFirst(a: MoviePropTypes, b: MoviePropTypes) {
+  return releaseTime(b.release_date) - releaseTime(a.release_date);
 }
 
 function useMovieFetch(
@@ -61,15 +71,8 @@ function useMovieFetch(
         const movies = await fetcher(page, searchTerm);
         if (requestId !== latestRequestId.current) return;
 
-        if (sortByDate) {
-          const getTime = (date: string) => {
-            const t = new Date(date).getTime();
-            return isNaN(t) ? -Infinity : t;
-          };
-
-          movies.results.sort(
-            (a, b) => getTime(b.release_date) - getTime(a.release_date),
-          );
+        if (sortByDate && page === 1) {
+          movies.results.sort(newestFirst);
         }
 
         setState((prev) => {
@@ -79,7 +82,9 @@ function useMovieFetch(
           // movies that are already listed.
           const listedIds = new Set(prev.results.map(({ id }) => id));
           const added = movies.results.filter(({ id }) => !listedIds.has(id));
-          return { ...movies, results: [...prev.results, ...added] };
+          const results = [...prev.results, ...added];
+          if (sortByDate) results.sort(newestFirst);
+          return { ...movies, results };
         });
 
         // Save here, where the results and their search term always match.

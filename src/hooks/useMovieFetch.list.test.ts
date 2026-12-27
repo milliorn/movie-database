@@ -147,6 +147,35 @@ describe("useMovieFetch (list hook)", () => {
     expect(dates[1]).toBe("2023-06-15");
   });
 
+  it("keeps the whole list in date order after loading more", async () => {
+    const march = { ...mockMovie, id: 1, release_date: "2024-03-01" };
+    const january = { ...mockMovie, id: 2, release_date: "2024-01-05" };
+    const february = { ...mockMovie, id: 3, release_date: "2024-02-10" };
+    const datedFetcher = (page: number) =>
+      Promise.resolve({
+        page,
+        total_pages: 2,
+        total_results: 3,
+        results: page === 1 ? [january, march] : [february, march],
+      });
+
+    const { result } = renderHook(() =>
+      useMovieFetch(datedFetcher, "home", true),
+    );
+    await waitFor(() => {
+      expect(result.current.state.page).toBe(1);
+    });
+
+    act(() => {
+      result.current.setIsLoadingMore(true);
+    });
+    await waitFor(() => {
+      expect(result.current.state.page).toBe(2);
+    });
+
+    expect(result.current.state.results).toEqual([march, february, january]);
+  });
+
   it("sorts movies with invalid release_date to the end when sortByDate is true", async () => {
     const validMovie: MoviePropTypes = {
       ...mockMovie,
