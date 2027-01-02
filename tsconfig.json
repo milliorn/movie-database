@@ -1,17 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["dom", "dom.iterable", "ES2022"],
-    "allowJs": false, // Only allow TypeScript files, disallow plain JavaScript files
+    "lib": ["dom", "ES2022"],
     "skipLibCheck": true, // Skip type checking of declaration files (*.d.ts) in node_modules
-    "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
     "strict": true,
-    "forceConsistentCasingInFileNames": true,
     "noFallthroughCasesInSwitch": true,
     "module": "ESNext",
-    "moduleResolution": "bundler",
-    "resolveJsonModule": true,
     "noEmit": true,
     "jsx": "react-jsx",
     "noImplicitReturns": true, // Prevent functions from ending without a return value
@@ -24,6 +18,5 @@
     "allowUnusedLabels": false, // Error on unused labels
     "noPropertyAccessFromIndexSignature": true // Require bracket notation for index signature access
   },
-  "include": ["src"],
-  "exclude": ["node_modules"]
+  "include": ["src"]
 }
