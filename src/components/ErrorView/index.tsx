@@ -1,4 +1,5 @@
 import type React from "react";
+import NoImage from "../../images/no_image.jpg";
 import {
   ActionButton,
   ActionLinkButton,
@@ -19,6 +20,7 @@ function ErrorView({
     <Wrapper role="alert">
       <Title>Oops!</Title>
       <Message>{message}</Message>
+      <img src={NoImage} alt="" width={200} />
       <Actions>
         <ActionButton
           type="button"
