@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [release-please](https://github.com/googleapis/release-please) for commit guidelines.
 
+## [3.4.5](https://github.com/milliorn/movie-database/compare/v3.4.4...v3.4.5) (2027-01-02)
+
+
+### Bug Fixes
+
+* show the error screen when a reply has no movie list ([#764](https://github.com/milliorn/movie-database/issues/764)) ([30ad819](https://github.com/milliorn/movie-database/commit/30ad819c25e662bf8a33b52e8d568d2b0a1c5314))
+
 ## [3.4.4](https://github.com/milliorn/movie-database/compare/v3.4.3...v3.4.4) (2027-01-02)
 
 
