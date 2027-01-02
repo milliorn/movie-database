@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "../test/server";
 import {
   mockMovie,
@@ -48,17 +48,20 @@ describe("useMovieFetch (list hook)", () => {
     { list: "unsorted", sortByDate: false },
     { list: "date-sorted", sortByDate: true },
   ])("when a reply has no movie list ($list)", ({ sortByDate }) => {
-    const errorBody = { success: false, status_code: 25 };
-    const noListError = expect.objectContaining({
-      message: expect.stringContaining("No movie list") as string,
-    }) as Error;
+    const errorBody = {
+      success: false,
+      status_code: 25,
+    } as unknown as MoviesState;
+
+    beforeEach(() => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
 
     it("sets and logs an error for the first page", async () => {
-      const consoleError = vi
-        .spyOn(console, "error")
-        .mockImplementation(() => undefined);
-      const badFetcher = () =>
-        Promise.resolve(errorBody as unknown as MoviesState);
+      const badFetcher = () => Promise.resolve(errorBody);
       const { result } = renderHook(() =>
         useMovieFetch(badFetcher, "home", sortByDate),
       );
@@ -70,20 +73,15 @@ describe("useMovieFetch (list hook)", () => {
       expect(result.current.error).toBe(true);
       expect(result.current.state.results).toEqual([]);
       expect(localStorage.getItem("homeState")).toBeNull();
-      expect(consoleError).toHaveBeenCalledWith(
+      expect(console.error).toHaveBeenCalledWith(
         "Failed to fetch movies:",
-        noListError,
+        new Error("No movie list in the response for page 1"),
       );
     });
 
     it("sets and logs an error for Load More", async () => {
-      const consoleError = vi
-        .spyOn(console, "error")
-        .mockImplementation(() => undefined);
       const badPage2Fetcher = (page: number) =>
-        Promise.resolve(
-          page === 1 ? mockMoviesPage1 : (errorBody as unknown as MoviesState),
-        );
+        Promise.resolve(page === 1 ? mockMoviesPage1 : errorBody);
       const { result } = renderHook(() =>
         useMovieFetch(badPage2Fetcher, "home", sortByDate),
       );
@@ -100,9 +98,9 @@ describe("useMovieFetch (list hook)", () => {
 
       expect(result.current.loading).toBe(false);
       expect(result.current.state.results).toHaveLength(2);
-      expect(consoleError).toHaveBeenCalledWith(
+      expect(console.error).toHaveBeenCalledWith(
         "Failed to fetch movies:",
-        noListError,
+        new Error("No movie list in the response for page 2"),
       );
     });
   });
