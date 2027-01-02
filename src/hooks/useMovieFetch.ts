@@ -112,8 +112,6 @@ function useMovieFetch(
         setError(false);
         setLoading(false);
         setState(cached);
-        // Restart the entry's TTL each time it is used.
-        setPersistedState(cacheKey, cached);
         return;
       }
 

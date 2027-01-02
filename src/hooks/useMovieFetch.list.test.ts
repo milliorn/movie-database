@@ -200,6 +200,33 @@ describe("useMovieFetch (list hook)", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
+  it("expires a list 24 hours after fetching even if it was read again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const fetchedAt = Date.now();
+      const { fetcher, respond } = createManualFetcher();
+      const visit = () => renderHook(() => useMovieFetch(fetcher, "home"));
+      const first = visit();
+      await respond(1, "", "Original");
+      const entry = localStorage.getItem("homeState");
+      first.unmount();
+
+      vi.setSystemTime(fetchedAt + TTL_MS / 2);
+      const second = visit();
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      expect.soft(localStorage.getItem("homeState")).toBe(entry);
+      second.unmount();
+
+      vi.setSystemTime(fetchedAt + TTL_MS + 1);
+      const third = visit();
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      await respond(1, "", "Updated");
+      expect(third.result.current.state.results[0]?.title).toBe("Updated");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("uses MSW-intercepted fetch when the api object is the fetcher", async () => {
     server.use(
       http.get(`${BASE}/api/movies`, () => {
