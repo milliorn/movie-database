@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import NoImage from "../../images/no_image.jpg";
 import ErrorView from "./index";
 
 function renderErrorView(props?: { message?: string }) {
@@ -21,6 +22,11 @@ describe("ErrorView", () => {
   it("renders a custom message when provided", () => {
     renderErrorView({ message: "Network failure." });
     expect(screen.getByText("Network failure.")).toBeInTheDocument();
+  });
+
+  it("shows the no-image picture as decoration", () => {
+    renderErrorView();
+    expect(screen.getByRole("presentation")).toHaveAttribute("src", NoImage);
   });
 
   it("renders the Try Again button", () => {
