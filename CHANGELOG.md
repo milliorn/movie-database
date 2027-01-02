@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [release-please](https://github.com/googleapis/release-please) for commit guidelines.
 
+## [3.4.3](https://github.com/milliorn/movie-database/compare/v3.4.2...v3.4.3) (2027-01-02)
+
+
+### Code Refactoring
+
+* remove redundant type annotations ([#759](https://github.com/milliorn/movie-database/issues/759)) ([4c1d937](https://github.com/milliorn/movie-database/commit/4c1d937b4dcbae8e13579b8410a87d3cde75f292))
+
 ## [3.4.2](https://github.com/milliorn/movie-database/compare/v3.4.1...v3.4.2) (2026-12-25)
 
 
