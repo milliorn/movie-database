@@ -19,6 +19,8 @@ styles:
   - changed-files:
       - any-glob-to-any-file:
           - src/**/*.styles.ts
+          - src/**/styles.ts
+          - src/components/pageStyles.ts
 
 api:
   - changed-files:
