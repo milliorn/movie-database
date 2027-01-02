@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [release-please](https://github.com/googleapis/release-please) for commit guidelines.
 
+## [3.4.4](https://github.com/milliorn/movie-database/compare/v3.4.3...v3.4.4) (2027-01-02)
+
+
+### Bug Fixes
+
+* **ci:** apply styles label to component style files ([#763](https://github.com/milliorn/movie-database/issues/763)) ([abd4ceb](https://github.com/milliorn/movie-database/commit/abd4cebe476ac7c07dcce61a85e50157c69348d4)), refs [#731](https://github.com/milliorn/movie-database/issues/731)
+
 ## [3.4.3](https://github.com/milliorn/movie-database/compare/v3.4.2...v3.4.3) (2027-01-02)
 
 
