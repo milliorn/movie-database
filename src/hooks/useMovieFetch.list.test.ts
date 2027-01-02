@@ -44,6 +44,69 @@ describe("useMovieFetch (list hook)", () => {
     expect(result.current.state.results).toHaveLength(0);
   });
 
+  describe.each([
+    { list: "unsorted", sortByDate: false },
+    { list: "date-sorted", sortByDate: true },
+  ])("when a reply has no movie list ($list)", ({ sortByDate }) => {
+    const errorBody = { success: false, status_code: 25 };
+    const noListError = expect.objectContaining({
+      message: expect.stringContaining("No movie list") as string,
+    }) as Error;
+
+    it("sets and logs an error for the first page", async () => {
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      const badFetcher = () =>
+        Promise.resolve(errorBody as unknown as MoviesState);
+      const { result } = renderHook(() =>
+        useMovieFetch(badFetcher, "home", sortByDate),
+      );
+
+      await waitFor(() => {
+        expect(result.current.loading).toBe(false);
+      });
+
+      expect(result.current.error).toBe(true);
+      expect(result.current.state.results).toEqual([]);
+      expect(localStorage.getItem("homeState")).toBeNull();
+      expect(consoleError).toHaveBeenCalledWith(
+        "Failed to fetch movies:",
+        noListError,
+      );
+    });
+
+    it("sets and logs an error for Load More", async () => {
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      const badPage2Fetcher = (page: number) =>
+        Promise.resolve(
+          page === 1 ? mockMoviesPage1 : (errorBody as unknown as MoviesState),
+        );
+      const { result } = renderHook(() =>
+        useMovieFetch(badPage2Fetcher, "home", sortByDate),
+      );
+      await waitFor(() => {
+        expect(result.current.state.page).toBe(1);
+      });
+
+      act(() => {
+        result.current.setIsLoadingMore(true);
+      });
+      await waitFor(() => {
+        expect(result.current.error).toBe(true);
+      });
+
+      expect(result.current.loading).toBe(false);
+      expect(result.current.state.results).toHaveLength(2);
+      expect(consoleError).toHaveBeenCalledWith(
+        "Failed to fetch movies:",
+        noListError,
+      );
+    });
+  });
+
   it("appends results when loading more (page > 1)", async () => {
     const { result } = renderHook(() => useMovieFetch(fetcher, "home"));
 

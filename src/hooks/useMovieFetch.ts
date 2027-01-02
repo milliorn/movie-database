@@ -61,6 +61,11 @@ function useMovieFetch(
         const movies = await fetcher(page, searchTerm);
         if (requestId !== latestRequestId.current) return;
 
+        // The API can send an error body with a 200 status. Fail here, because
+        // an error thrown while rendering would blank the page.
+        if (!Array.isArray(movies.results))
+          throw new Error(`No movie list in the response for page ${page}`);
+
         if (sortByDate) {
           const getTime = (date: string) => {
             const t = new Date(date).getTime();
